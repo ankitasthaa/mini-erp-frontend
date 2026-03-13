@@ -15,15 +15,12 @@ export default function Login() {
       password: formData.get("password"),
     };
     console.log(JSON.stringify(postData));
-    const response = await fetch(
-      "https://localhost:7050/api/auth/login?useCookies=true",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(postData),
-        credentials: "include",
-      }
-    );
+    const response = await fetch(endpoints.login, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(postData),
+      credentials: "include",
+    });
 
     const contentType = response.headers.get("content-type") || "";
     const responseBody = contentType.includes("application/json")

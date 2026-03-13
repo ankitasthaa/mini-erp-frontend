@@ -2,6 +2,8 @@
 cert.pem
 cert.pfx
 
+constants
+
 # Logs
 logs
 *.log

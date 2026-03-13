@@ -13,7 +13,7 @@ export default function Registration() {
       password: formData.get("password"),
     };
     console.log(JSON.stringify(postData));
-    const response = await fetch("https://localhost:7050/api/auth/register", {
+    const response = await fetch(endpoints.registration, {
       method: "POST", // Specify the method
       headers: {
         "Content-Type": "application/json", // Inform the server the data is JSON
