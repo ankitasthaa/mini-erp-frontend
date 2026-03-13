@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+@theme {
+  --color-muted-foreground: #b0cdd2;
+}
+
+html {
+  scroll-behavior: smooth;
+}
