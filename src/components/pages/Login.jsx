@@ -3,6 +3,7 @@ import LoginCard from "../auth/LoginCard";
 import { FcGoogle } from "react-icons/fc";
 import { FaApple } from "react-icons/fa";
 import { FaFacebook } from "react-icons/fa";
+import { endpoints } from "../../constants/endpoints";
 
 export default function Login() {
   const navigate = useNavigate();

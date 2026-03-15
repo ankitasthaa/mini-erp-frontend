@@ -7,7 +7,7 @@ export default function AuthLayout() {
       <Header
         shouldShowNavbar={false}
         shouldShowLoginIcon={false}
-        shoulShowHamburgerIcon={false}
+        shouldShowHamburgerIcon={false}
       />
       <main className="flex-1 pt-13">
         <Outlet />

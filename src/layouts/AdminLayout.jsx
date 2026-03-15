@@ -11,13 +11,14 @@ export default function AdminLayout() {
         shouldShowNavbar={false}
         shouldShowLoginIcon
         shouldShowHamburgerIcon
+        shouldShowBottomBorder
         onMenuChange={setIsMenuOpen}
       />
       <main
-        className="flex-1 pt-12 transition-[margin] duration-200"
+        className="flex-1 transition-[margin-left] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
         style={{ marginLeft: isMenuOpen ? "max(15rem, 20vw)" : 0 }}
       >
-        <Outlet />
+        <Outlet context={{ isMenuOpen }} />
       </main>
     </div>
   );
