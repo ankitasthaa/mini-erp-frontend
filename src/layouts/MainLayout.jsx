@@ -8,7 +8,7 @@ export default function MainLayout() {
       <Header
         shouldShowNavbar
         shouldShowLoginIcon={false}
-        shoulShowHamburgerIcon={false}
+        shouldShowHamburgerIcon={false}
       />
       <main className="flex-1">
         <Outlet />

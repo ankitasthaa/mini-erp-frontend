@@ -2,6 +2,7 @@ import { FcGoogle } from "react-icons/fc";
 import { FaApple } from "react-icons/fa";
 import { FaFacebook } from "react-icons/fa";
 import RegistrationCard from "../auth/registrationCard";
+import { endpoints } from "../../constants/endpoints";
 
 export default function Registration() {
   const handleSubmit = async (event) => {
