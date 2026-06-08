@@ -13,6 +13,8 @@ import Sales from "./components/admin-pages/Sales";
 import Customers from "./components/admin-pages/Customers";
 import Settings from "./components/admin-pages/Settings";
 import Sku from "./components/admin-pages/Sku";
+import AddSku from "./components/admin-pages/AddSku";
+import ProductSkuList from "./components/admin-pages/ProductSkuList";
 
 function App() {
   return (
@@ -31,6 +33,11 @@ function App() {
             <Route path="/product" element={<Product />} />
             <Route path="/AddProduct" element={<AddProduct />} />
             <Route path="/sku" element={<Sku />} />
+            <Route
+              path="/sku/product/:productId"
+              element={<ProductSkuList />}
+            />
+            <Route path="/AddSku" element={<AddSku />} />
             <Route path="/sales" element={<Sales />} />
             <Route path="/customers" element={<Customers />} />
             <Route path="/settings" element={<Settings />} />

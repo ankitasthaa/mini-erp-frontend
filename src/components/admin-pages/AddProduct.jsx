@@ -8,20 +8,33 @@ export default function AddProduct() {
     event.preventDefault();
 
     const formData = new FormData(event.currentTarget);
+    const englishName = String(formData.get("productNameEnglish") ?? "").trim();
+    const englishDescription = String(
+      formData.get("descriptionEnglish") ?? ""
+    ).trim();
+    const nepaliName = String(formData.get("productNameNepali") ?? "").trim();
+    const nepaliDescription = String(
+      formData.get("descriptionNepali") ?? ""
+    ).trim();
+    const translations = [
+      {
+        languageId: languages.english,
+        name: englishName,
+        description: englishDescription,
+      },
+    ];
+
+    if (nepaliName && nepaliDescription) {
+      translations.push({
+        languageId: languages.nepali,
+        name: nepaliName,
+        description: nepaliDescription,
+      });
+    }
+
     const rawTotalQuantity = Number(formData.get("price"));
     const postData = {
-      translations: [
-        {
-          languageId: languages.english,
-          name: formData.get("productNameEnglish"),
-          description: formData.get("descriptionEnglish"),
-        },
-        {
-          languageId: languages.nepali,
-          name: formData.get("productNameNepali"),
-          description: formData.get("descriptionNepali"),
-        },
-      ],
+      translations,
       totalQuantity: Number.isFinite(rawTotalQuantity) ? rawTotalQuantity : 0,
       availability: formData.get("availability"),
       category: formData.get("category"),

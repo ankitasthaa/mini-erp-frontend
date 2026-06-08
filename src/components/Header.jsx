@@ -78,9 +78,7 @@ export default function Header({
           <LoginIcon
             isOpen={isLoginIconOpen}
             onToggle={() => setIsLoginIconOpen((v) => !v)}
-            onClose={() => setIsLoginIconOpen(true)}
-            onLogoClick={handleLogoClick}
-            logoTo="/dashboard"
+            onClose={() => setIsLoginIconOpen(false)}
           />
         ) : null}
       </div>

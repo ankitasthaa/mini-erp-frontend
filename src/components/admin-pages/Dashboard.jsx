@@ -6,66 +6,255 @@ import {
   TrendingUp,
   TriangleAlert,
 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { endpoints } from "../../constants/endpoints";
 
-const analyticsCards = [
-  {
-    title: "Total Products",
-    metric: "128 items",
-    subtext: "Products currently listed",
-    change: "+8.4% vs last month",
-    isIncrease: true,
-    Icon: Package,
-  },
-  {
-    title: "Total Orders",
-    metric: "356 orders",
-    subtext: "Orders processed this month",
-    change: "+5.1% vs last month",
-    isIncrease: true,
-    Icon: ShoppingCart,
-  },
-  {
-    title: "Revenue This Month",
-    metric: "Rs 4,52,000",
-    subtext: "Gross revenue for current month (NPR)",
-    change: "+12.9% vs last month",
-    isIncrease: true,
-    Icon: DollarSign,
-  },
-  {
-    title: "Low Stock Items",
-    metric: "7 products",
-    subtext: "Products near reorder threshold",
-    change: "-2.0% vs last month",
-    isIncrease: false,
-    Icon: TriangleAlert,
-  },
-];
+const LOW_STOCK_THRESHOLD = 10;
 
-const monthlySalesData = [
-  { month: "Jan", revenue: 338000 },
-  { month: "Feb", revenue: 352000 },
-  { month: "Mar", revenue: 365000 },
-  { month: "Apr", revenue: 379000 },
-  { month: "May", revenue: 392500 },
-  { month: "Jun", revenue: 404000 },
-  { month: "Jul", revenue: 418500 },
-  { month: "Aug", revenue: 431000 },
-  { month: "Sep", revenue: 427000 },
-  { month: "Oct", revenue: 445000 },
-  { month: "Nov", revenue: 461000 },
-  { month: "Dec", revenue: 478500 },
-];
+const toArray = (payload) => {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.items)) return payload.items;
+  if (Array.isArray(payload?.data)) return payload.data;
+  if (Array.isArray(payload?.result)) return payload.result;
+  return [];
+};
 
-const ordersByProductData = [
-  { product: "Wai Wai", orders: 128 },
-  { product: "Biscuits", orders: 94 },
-  { product: "Dairy Milk", orders: 116 },
-  { product: "Lays Chips", orders: 82 },
-  { product: "DDC Milk", orders: 57 },
-];
+const normalizeId = (value) => String(value ?? "").trim().toLowerCase();
+
+const isActiveStatus = (status) => {
+  const normalizedStatus = String(status ?? "")
+    .trim()
+    .toLowerCase();
+  return ["available", "active", "in stock", "enabled", "true"].includes(
+    normalizedStatus
+  );
+};
+
+const normalizeProductRows = (payload) => {
+  const items = toArray(payload);
+  return items.map((item, index) => {
+    const rawId = item?.id ?? item?.productId ?? index + 1;
+    const rawName =
+      item?.translations?.[0]?.name ?? item?.name ?? item?.productName ?? "N/A";
+    const rawTotalQuantity = item?.totalQuantity ?? item?.quantity ?? 0;
+    const rawStatus = item?.availability ?? item?.status ?? "Unknown";
+    const normalizedQuantity = Number(rawTotalQuantity);
+
+    return {
+      id: String(rawId),
+      name: String(rawName),
+      totalQuantity: Number.isFinite(normalizedQuantity)
+        ? normalizedQuantity
+        : 0,
+      status:
+        typeof rawStatus === "boolean"
+          ? rawStatus
+            ? "Available"
+            : "UnAvailable"
+          : String(rawStatus),
+    };
+  });
+};
+
+const normalizeSkuRows = (payload) => {
+  const items = toArray(payload);
+  return items.map((item, index) => {
+    const rawId = item?.id ?? item?.skuId ?? index + 1;
+    const rawProductId =
+      item?.productId ?? item?.product?.id ?? item?.product?.productId ?? "";
+    const rawProductName =
+      item?.product?.translations?.[0]?.name ??
+      item?.productName ??
+      item?.name ??
+      "N/A";
+    const rawStatus = item?.availability ?? item?.status ?? "Unknown";
+
+    return {
+      id: String(rawId),
+      productId: String(rawProductId),
+      productName: String(rawProductName),
+      status:
+        typeof rawStatus === "boolean"
+          ? rawStatus
+            ? "Available"
+            : "UnAvailable"
+          : String(rawStatus),
+    };
+  });
+};
+
+const shortenLabel = (value, maxLength = 10) => {
+  const text = String(value ?? "").trim();
+  if (!text) return "N/A";
+  return text.length > maxLength ? `${text.slice(0, maxLength - 3)}...` : text;
+};
 
 export default function Dashboard() {
+  const [products, setProducts] = useState([]);
+  const [skus, setSkus] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [productsError, setProductsError] = useState("");
+  const [skusError, setSkusError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchCollection = async (url, fallbackMessage) => {
+      const response = await fetch(url, {
+        method: "GET",
+        credentials: "include",
+      });
+
+      const contentType = response.headers.get("content-type") || "";
+      const responseBody = contentType.includes("application/json")
+        ? await response.json()
+        : await response.text();
+
+      if (!response.ok) {
+        throw new Error(
+          typeof responseBody === "string" ? responseBody : fallbackMessage
+        );
+      }
+
+      return responseBody;
+    };
+
+    const loadDashboardData = async () => {
+      setIsLoading(true);
+      setProductsError("");
+      setSkusError("");
+
+      const [productsResult, skusResult] = await Promise.allSettled([
+        fetchCollection(endpoints.GetProducts, "Failed to fetch products"),
+        fetchCollection(endpoints.GetSkus, "Failed to fetch SKUs"),
+      ]);
+
+      if (cancelled) return;
+
+      if (productsResult.status === "fulfilled") {
+        setProducts(normalizeProductRows(productsResult.value));
+      } else {
+        setProducts([]);
+        setProductsError(
+          productsResult.reason instanceof Error
+            ? productsResult.reason.message
+            : "Failed to fetch products"
+        );
+      }
+
+      if (skusResult.status === "fulfilled") {
+        setSkus(normalizeSkuRows(skusResult.value));
+      } else {
+        setSkus([]);
+        setSkusError(
+          skusResult.reason instanceof Error
+            ? skusResult.reason.message
+            : "Failed to fetch SKUs"
+        );
+      }
+
+      setIsLoading(false);
+    };
+
+    loadDashboardData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const analyticsCards = useMemo(() => {
+    const totalProducts = products.length;
+    const totalSkus = skus.length;
+    const totalStockQuantity = products.reduce(
+      (sum, item) => sum + item.totalQuantity,
+      0
+    );
+    const linkedSkuCount = skus.filter((item) => Boolean(item.productId)).length;
+    const availableSkuCount = skus.filter((item) =>
+      isActiveStatus(item.status)
+    ).length;
+    const lowStockProductCount = products.filter(
+      (item) => item.totalQuantity <= LOW_STOCK_THRESHOLD
+    ).length;
+    const averageStockPerProduct =
+      totalProducts > 0 ? Math.round(totalStockQuantity / totalProducts) : 0;
+
+    return [
+      {
+        title: "Total Products",
+        metric: `${totalProducts.toLocaleString("en-NP")} items`,
+        subtext: "Products currently listed",
+        change: `${products
+          .filter((item) => isActiveStatus(item.status))
+          .length.toLocaleString("en-NP")} available`,
+        isIncrease: true,
+        Icon: Package,
+      },
+      {
+        title: "Total SKUs",
+        metric: `${totalSkus.toLocaleString("en-NP")} SKUs`,
+        subtext: "SKU records in the catalog",
+        change: `${linkedSkuCount.toLocaleString("en-NP")} linked to products`,
+        isIncrease: true,
+        Icon: ShoppingCart,
+      },
+      {
+        title: "Total Stock Quantity",
+        metric: `${totalStockQuantity.toLocaleString("en-NP")} units`,
+        subtext: "Combined quantity from products",
+        change: `${averageStockPerProduct.toLocaleString(
+          "en-NP"
+        )} avg units per product`,
+        isIncrease: true,
+        Icon: DollarSign,
+      },
+      {
+        title: "Low Stock Items",
+        metric: `${lowStockProductCount.toLocaleString("en-NP")} products`,
+        subtext: `Products at or below ${LOW_STOCK_THRESHOLD} units`,
+        change: `${availableSkuCount.toLocaleString("en-NP")} SKUs available`,
+        isIncrease: lowStockProductCount === 0,
+        Icon: TriangleAlert,
+      },
+    ];
+  }, [products, skus]);
+
+  const inventoryByProductData = useMemo(() => {
+    return [...products]
+      .sort((a, b) => b.totalQuantity - a.totalQuantity)
+      .slice(0, 12)
+      .map((item) => ({
+        label: shortenLabel(item.name),
+        fullLabel: item.name,
+        quantity: item.totalQuantity,
+      }));
+  }, [products]);
+
+  const skuCountByProductData = useMemo(() => {
+    const productNameById = new Map(
+      products.map((item) => [normalizeId(item.id), item.name])
+    );
+    const counts = new Map();
+
+    skus.forEach((sku) => {
+      const mappedProductName = productNameById.get(normalizeId(sku.productId));
+      const productName =
+        sku.productName && sku.productName !== "N/A"
+          ? sku.productName
+          : mappedProductName || `Product ${sku.productId || sku.id}`;
+      counts.set(productName, (counts.get(productName) || 0) + 1);
+    });
+
+    return [...counts.entries()]
+      .map(([product, skuCount]) => ({
+        product: shortenLabel(product, 14),
+        skuCount,
+      }))
+      .sort((a, b) => b.skuCount - a.skuCount)
+      .slice(0, 5);
+  }, [products, skus]);
+
   const chartWidth = 680;
   const chartHeight = 260;
   const paddingX = 44;
@@ -73,18 +262,24 @@ export default function Dashboard() {
   const paddingBottom = 42;
   const innerWidth = chartWidth - paddingX * 2;
   const innerHeight = chartHeight - paddingTop - paddingBottom;
-  const maxRevenue = Math.max(...monthlySalesData.map((item) => item.revenue));
-  const minRevenue = Math.min(...monthlySalesData.map((item) => item.revenue));
-  const revenueRange = Math.max(maxRevenue - minRevenue, 1);
-  const formatRevenue = (value) =>
-    `Rs ${value.toLocaleString("en-NP", { maximumFractionDigits: 0 })}`;
-  const linePoints = monthlySalesData
+  const maxQuantity = Math.max(
+    ...inventoryByProductData.map((item) => item.quantity),
+    0
+  );
+  const minQuantity = Math.min(
+    ...inventoryByProductData.map((item) => item.quantity),
+    0
+  );
+  const quantityRange = Math.max(maxQuantity - minQuantity, 1);
+  const formatQuantity = (value) =>
+    `${value.toLocaleString("en-NP", { maximumFractionDigits: 0 })} units`;
+  const linePoints = inventoryByProductData
     .map((item, index) => {
       const x =
         paddingX +
-        (index * innerWidth) / Math.max(monthlySalesData.length - 1, 1);
+        (index * innerWidth) / Math.max(inventoryByProductData.length - 1, 1);
       const y =
-        paddingTop + ((maxRevenue - item.revenue) / revenueRange) * innerHeight;
+        paddingTop + ((maxQuantity - item.quantity) / quantityRange) * innerHeight;
       return `${x},${y}`;
     })
     .join(" ");
@@ -92,11 +287,14 @@ export default function Dashboard() {
   const yGridLines = Array.from({ length: 5 }, (_, index) => {
     const ratio = index / 4;
     const y = paddingTop + ratio * innerHeight;
-    const value = Math.round(maxRevenue - ratio * revenueRange);
+    const value = Math.round(maxQuantity - ratio * quantityRange);
     return { y, value };
   });
 
-  const maxOrders = Math.max(...ordersByProductData.map((item) => item.orders));
+  const maxSkuCount = Math.max(
+    ...skuCountByProductData.map((item) => item.skuCount),
+    1
+  );
 
   return (
     <div className="min-h-screen w-full pt-4">
@@ -104,8 +302,17 @@ export default function Dashboard() {
         <h1 className="text-3xl font-bold">Mini ERP Dashboard</h1>
         <h3 className="text-sm pt-2 text-[#4e4e4e]">
           Monitor business performance, track inventory levels, and analyze
-          sales activity across your operations.
+          product and SKU activity across your operations.
         </h3>
+        <p className="pt-2 text-xs text-[#6f8388]">
+          {isLoading ? "Syncing products and SKUs..." : "Synced with live API data."}
+        </p>
+        {productsError || skusError ? (
+          <div className="mt-2 space-y-1 text-xs text-[#b14632]">
+            {productsError ? <p>Products sync error: {productsError}</p> : null}
+            {skusError ? <p>SKU sync error: {skusError}</p> : null}
+          </div>
+        ) : null}
         <section className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-2">
           {analyticsCards.map(
             ({ title, metric, subtext, change, isIncrease, Icon }) => (
@@ -148,14 +355,19 @@ export default function Dashboard() {
           <div className="mt-4 grid gap-4 xl:grid-cols-2">
             <article className="group rounded-xl border border-[#d8e1e4] bg-white p-4 shadow-sm transition-all duration-300 ease-out hover:-translate-y-1 hover:border-[#b8d0d5] hover:shadow-lg">
               <h3 className="text-base font-semibold text-[#3f5f66] transition-colors duration-300 group-hover:text-[#2e5760]">
-                Monthly Sales Overview
+                Inventory Quantity by Product
               </h3>
               <div className="mt-4">
+                {inventoryByProductData.length === 0 ? (
+                  <p className="py-24 text-center text-sm text-[#6f8388]">
+                    No product data available.
+                  </p>
+                ) : (
                 <svg
                   viewBox={`0 0 ${chartWidth} ${chartHeight}`}
                   className="h-72 w-full transition-transform duration-300 group-hover:scale-[1.01]"
                   role="img"
-                  aria-label="Monthly Sales Trend Line Chart"
+                  aria-label="Product Inventory Line Chart"
                 >
                   {yGridLines.map(({ y, value }) => (
                     <g key={value}>
@@ -174,7 +386,7 @@ export default function Dashboard() {
                         fontSize="10"
                         fill="#7a8f94"
                       >
-                        {formatRevenue(value)}
+                        {formatQuantity(value)}
                       </text>
                     </g>
                   ))}
@@ -187,17 +399,17 @@ export default function Dashboard() {
                     points={linePoints}
                     className="transition-colors duration-300 group-hover:stroke-[#4f8a94]"
                   />
-                  {monthlySalesData.map((item, index) => {
+                  {inventoryByProductData.map((item, index) => {
                     const x =
                       paddingX +
                       (index * innerWidth) /
-                        Math.max(monthlySalesData.length - 1, 1);
+                        Math.max(inventoryByProductData.length - 1, 1);
                     const y =
                       paddingTop +
-                      ((maxRevenue - item.revenue) / revenueRange) *
+                      ((maxQuantity - item.quantity) / quantityRange) *
                         innerHeight;
                     return (
-                      <g key={item.month}>
+                      <g key={`${item.fullLabel}-${index}`}>
                         <circle
                           cx={x}
                           cy={y}
@@ -212,29 +424,35 @@ export default function Dashboard() {
                           fontSize="10"
                           fill="#6f8388"
                         >
-                          {item.month}
+                          {item.label}
                         </text>
                       </g>
                     );
                   })}
                 </svg>
+                )}
               </div>
             </article>
 
             <article className="group rounded-xl border border-[#d8e1e4] bg-white p-4 shadow-sm transition-all duration-300 ease-out hover:-translate-y-1 hover:border-[#b8d0d5] hover:shadow-lg">
               <h3 className="text-base font-semibold text-[#3f5f66] transition-colors duration-300 group-hover:text-[#2e5760]">
-                Top Selling Products
+                Top Products by SKU Count
               </h3>
+              {skuCountByProductData.length === 0 ? (
+                <p className="py-24 text-center text-sm text-[#6f8388]">
+                  No SKU data available.
+                </p>
+              ) : (
               <div className="mt-6 grid grid-cols-5 items-end gap-3">
-                {ordersByProductData.map((item) => {
-                  const barHeight = `${(item.orders / maxOrders) * 100}%`;
+                {skuCountByProductData.map((item) => {
+                  const barHeight = `${(item.skuCount / maxSkuCount) * 100}%`;
                   return (
                     <div
                       key={item.product}
                       className="group/item flex h-56 flex-col items-center justify-end"
                     >
                       <span className="mb-2 text-xs font-medium text-[#3f5f66] transition-colors duration-300 group-hover/item:text-[#2e5760]">
-                        {item.orders}
+                        {item.skuCount}
                       </span>
                       <div className="flex h-44 w-full items-end">
                         <div
@@ -249,6 +467,7 @@ export default function Dashboard() {
                   );
                 })}
               </div>
+              )}
             </article>
           </div>
         </section>

@@ -14,18 +14,18 @@ const toProductArray = (payload) => {
 const normalizeProductRows = (payload) => {
   const items = toProductArray(payload);
 
-  return items.map((item) => {
-    const rawName = item.translations[0].name ?? "N/A";
-
-    const rawCategory = item.category ?? "Uncategorized";
-
-    const rawTotalQuantity = item.totalQuantity ?? 0;
-    const rawSupplier = item.supplier ?? "N/A";
-
-    const rawStatus = item.availability ?? "Available";
+  return items.map((item, index) => {
+    const rawId = item?.id ?? item?.productId ?? index + 1;
+    const rawName =
+      item?.translations?.[0]?.name ?? item?.name ?? item?.productName ?? "N/A";
+    const rawCategory = item?.category ?? "Uncategorized";
+    const rawTotalQuantity = item?.totalQuantity ?? 0;
+    const rawSupplier = item?.supplier ?? "N/A";
+    const rawStatus = item?.availability ?? "Available";
     const normalizedPrice = Number(rawTotalQuantity);
 
     return {
+      id: String(rawId),
       name: String(rawName),
       category: String(rawCategory),
       price: Number.isFinite(normalizedPrice) ? normalizedPrice : 0,
@@ -216,8 +216,19 @@ export default function Product() {
                     key={product.id}
                     className="border-t border-[#edf3f4] text-sm text-[#3f5f66]"
                   >
-                    <td className="px-6 py-3 font-medium sm:px-6 hover:cursor-pointer hover:text-[#58848e]">
-                      {product.name}
+                    <td className="px-6 py-3 font-medium sm:px-6">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          navigate(
+                            `/sku/product/${encodeURIComponent(product.id)}`,
+                            { state: { productName: product.name } }
+                          )
+                        }
+                        className="text-left transition-colors hover:cursor-pointer hover:text-[#58848e]"
+                      >
+                        {product.name}
+                      </button>
                     </td>
 
                     <td className="px-6 py-3 sm:px-6">{product.category}</td>
